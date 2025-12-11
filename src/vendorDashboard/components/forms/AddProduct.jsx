@@ -1,144 +1,199 @@
-import React, {useState} from 'react'
-import { API_URL } from '../../data/apiPath';
-import { ThreeCircles } from 'react-loader-spinner';
-
+import React, { useState, useEffect } from "react";
+import { API_URL } from "../../data/apiPath";
+import { ThreeCircles } from "react-loader-spinner";
 
 const AddProduct = () => {
-    const [productName, setProductName] = useState("");
-    const [price, setPrice] = useState("");
-    const [category, setCategory] = useState([]);
-    const [bestSeller, setBestSeller] = useState(false);
-    const [image, setImage] = useState(null);
-    const [description, setDescription] = useState("");
-  const [loading, setLoading] = useState(false); 
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(false);
 
+  // Form states
+  const [productName, setProductName] = useState("");
+  const [price, setPrice] = useState("");
+  const [category, setCategory] = useState([]);
+  const [bestSeller, setBestSeller] = useState(false);
+  const [image, setImage] = useState(null);
+  const [description, setDescription] = useState("");
 
-    const handleCategoryChange = (event)=>{
-      const value = event.target.value;
-        if(category.includes(value)){
-          setCategory(category.filter((item)=> item !== value));
-        }else{
-          setCategory([...category, value])
-        }
-  }
+  const loginToken = localStorage.getItem("loginToken");
+  const firmId = localStorage.getItem("firmId");
 
-  const handleBestSeller =(event)=>{
-    const value = event.target.value === 'true'
-      setBestSeller(value)
-  }
-  const handleImageUpload =(event)=>{
-    const selectedImage = event.target.files[0];
-    setImage(selectedImage)
-}
+  useEffect(() => {
+    fetchProducts();
+  }, []);
 
-  const handleAddProduct = async(e)=>{
-      e.preventDefault()
-    setLoading(true); 
+  const fetchProducts = async () => {
+    if (!firmId || !loginToken) return;
+    try {
+      const res = await fetch(`${API_URL}/product/get-products/${firmId}`, {
+        headers: {
+          Authorization: `Bearer ${loginToken}`,
+        },
+      });
+      const data = await res.json();
+      if (res.ok) setProducts(data.products || []);
+    } catch (err) {
+      console.error("Failed to fetch products", err);
+    }
+  };
 
-      try {
-        const loginToken = localStorage.getItem('loginToken');
-          const firmId = localStorage.getItem('firmId')
+  const handleAddProduct = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("productName", productName);
+      formData.append("price", price);
+      formData.append("description", description);
+      formData.append("bestSeller", bestSeller);
+      formData.append("image", image);
+      category.forEach((value) => formData.append("category", value));
 
-          if(!loginToken || !firmId){
-              console.error("user not authenticated")
-          }
-          
-        const formData = new FormData();
-        formData.append('productName', productName);
-        formData.append('price', price);
-        formData.append('description', description);
-        formData.append('bestSeller', bestSeller)
-        formData.append('image', image)
+      const res = await fetch(`${API_URL}/product/add-product/${firmId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${loginToken}`,
+        },
+        body: formData,
+      });
 
-        category.forEach((value)=>{
-          formData.append('category', value)
-        });
-   
-          const response = await fetch(`${API_URL}/product/add-product/${firmId}`, {
-            method:'POST',
-            body: formData
-          })
-            const data = await response.json()
-
-            if(response.ok){
-              alert('Product added succesfully')
-            }
-            setProductName("")
-            setPrice("");
-            setCategory([])
-            setBestSeller(false);
-            setImage(null);
-            setDescription("")
-
-      } catch (error) {
-          alert('Failed to add Product')
-      }finally {
-        setLoading(false); 
+      const data = await res.json();
+      if (res.ok) {
+        alert("Product added!");
+        setProductName("");
+        setPrice("");
+        setCategory([]);
+        setBestSeller(false);
+        setImage(null);
+        setDescription("");
+        fetchProducts(); // refresh product list
+      } else {
+        alert(data.message || "Failed to add product");
       }
-  }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to add product");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return (
+  return (
     <div className="firmSection">
-{loading &&         <div className="loaderSection">
-        <ThreeCircles
-          visible={loading}
-          height={100}
-          width={100}
-          color="#4fa94d"
-          ariaLabel="three-circles-loading"
-          wrapperStyle={{}}
-          wrapperClass=""
+      {loading && (
+        <div className="loaderSection">
+          <ThreeCircles
+            visible={loading}
+            height={80}
+            width={80}
+            color="#4fa94d"
+          />
+        </div>
+      )}
+
+      {/* Add Product Form */}
+      <form className="product-card" onSubmit={handleAddProduct}>
+        <h2>Add Product</h2>
+        <input
+          type="text"
+          placeholder="Product Name"
+          value={productName}
+          onChange={(e) => setProductName(e.target.value)}
         />
-        <p>Please wait, your product is being added...</p>
-      </div>}
-  {!loading && 
-    <form className="tableForm" onSubmit={handleAddProduct}>
-    <h3>Add Product</h3>
-        <label >Product Name</label>
-        <input type="text" value={productName} onChange={(e)=>setProductName(e.target.value)} />
-        <label >Price</label>
-        <input type="text" value={price} onChange={(e)=>setPrice(e.target.value)}/>
-        <div className="checkInp">
-     <label >Category</label>
-         <div className="inputsContainer">
-         <div className="checboxContainer">
-                 <label>Veg</label>
-                 <input type="checkbox" value="veg" checked ={category.includes('veg')}  onChange={handleCategoryChange}/>
-               </div>
-               <div className="checboxContainer">
-                 <label>Non-Veg</label>
-                 <input type="checkbox" value="non-veg" checked ={category.includes('non-veg')} onChange={handleCategoryChange} />
-               </div>
-         </div>
+        <input
+          type="number"
+          placeholder="Price"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <textarea
+          placeholder="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+        />
+        <div className="category-section">
+          <label>Category</label>
+          <div className="category-options">
+            <label>
+              <input
+                type="checkbox"
+                value="veg"
+                checked={category.includes("veg")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCategory((prev) =>
+                    prev.includes(value)
+                      ? prev.filter((i) => i !== value)
+                      : [...prev, value]
+                  );
+                }}
+              />
+              Veg
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                value="non-veg"
+                checked={category.includes("non-veg")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCategory((prev) =>
+                    prev.includes(value)
+                      ? prev.filter((i) => i !== value)
+                      : [...prev, value]
+                  );
+                }}
+              />
+              Non-Veg
+            </label>
+          </div>
+        </div>
 
-   </div>
-   <div className="checkInp">
-     <label >Best Seller</label>
-         <div className="inputsContainer">
-         <div className="checboxContainer">
-                 <label>Yes</label>
-                 <input type="radio" value="true" checked = {bestSeller=== true} onChange={handleBestSeller}/>
-               </div>
-               <div className="checboxContainer">
-                 <label>No</label>
-                 <input type="radio" value="false" checked = {bestSeller=== false} onChange={handleBestSeller}/>
-               </div>
-         </div>
+        <div className="best-seller-section">
+          <label>Best Seller</label>
+          <label>
+            <input
+              type="radio"
+              value="true"
+              checked={bestSeller === true}
+              onChange={() => setBestSeller(true)}
+            />
+            Yes
+          </label>
+          <label>
+            <input
+              type="radio"
+              value="false"
+              checked={bestSeller === false}
+              onChange={() => setBestSeller(false)}
+            />
+            No
+          </label>
+        </div>
 
-   </div>
-       
-        <label >Description</label>
-        <input type="text" value={description} onChange={(e)=>setDescription(e.target.value)} />
-        <label >Firm Image</label>
-        <input type="file" onChange={handleImageUpload} />
-        <br />
-    <div className="btnSubmit">
-<button type='submit'>Submit</button>
-</div>
-   </form>
-  }
- </div>
-  )
-}
+        <input type="file" onChange={(e) => setImage(e.target.files[0])} />
+        <button type="submit" className="submit-btn">
+          Add Product
+        </button>
+      </form>
 
-export default AddProduct
+      {/* Product List as Cards */}
+      <div className="product-grid">
+        {products.map((prod) => (
+          <div className="product-card-list" key={prod._id}>
+            <img
+              src={prod.imageUrl} // make sure your backend returns image URL
+              alt={prod.productName}
+            />
+            <h3>{prod.productName}</h3>
+            <p>Price: ₹{prod.price}</p>
+            <p>Category: {prod.category.join(", ")}</p>
+            {prod.bestSeller && <span className="badge">Best Seller</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default AddProduct;

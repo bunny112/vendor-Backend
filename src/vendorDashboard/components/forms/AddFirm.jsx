@@ -1,180 +1,152 @@
-
-import React, {useState} from 'react'
-import { API_URL } from '../../data/apiPath';
-import { ThreeCircles } from 'react-loader-spinner';
-
+import React, { useState } from "react";
+import { ThreeCircles } from "react-loader-spinner";
+import { API_URL } from "../../data/apiPath";
 
 const AddFirm = () => {
-  const [firmName, setFirmName] = useState("");
-  const [area, setArea] = useState("");
-  const [category, setCategory] = useState([]);
-  const [region, setRegion] = useState([]);
-  const [offer, setOffer] = useState("");
+  const [formData, setFormData] = useState({
+    firmName: "",
+    area: "",
+    offer: "",
+    categories: [],
+    regions: [],
+  });
+
   const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false); 
+  const [loading, setLoading] = useState(false);
 
+  const toggleCheckbox = (key, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [key]: prev[key].includes(value)
+        ? prev[key].filter((item) => item !== value)
+        : [...prev[key], value],
+    }));
+  };
 
-  const handleCategoryChange = (event)=>{
-      const value = event.target.value;
-        if(category.includes(value)){
-          setCategory(category.filter((item)=> item !== value));
-        }else{
-          setCategory([...category, value])
-        }
-  }
-  const handleRegionChange = (event)=>{
-      const value = event.target.value;
-        if(region.includes(value)){
-          setRegion(region.filter((item)=> item !== value));
-        }else{
-          setRegion([...region, value])
-        }
-  }
- 
-  const handleImageUpload =(event)=>{
-      const selectedImage = event.target.files[0];
-      setFile(selectedImage)
-  }
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
 
-  const handleFirmSubmit= async(e)=>{
-        e.preventDefault();
-    setLoading(true); 
+    try {
+      const token = localStorage.getItem("loginToken");
+      if (!token) return alert("Please login first!");
 
-   try {
-        const loginToken = localStorage.getItem('loginToken');
-        if(!loginToken){
-            console.error("User not authenticated");
-        }
+      const payload = new FormData();
+      payload.append("firmName", formData.firmName);
+      payload.append("area", formData.area);
+      payload.append("offer", formData.offer);
+      payload.append("image", file);
 
-        const formData = new FormData();
-          formData.append('firmName', firmName);
-          formData.append('area', area);
-          formData.append('offer', offer);
-          formData.append('image', file)
+      formData.categories.forEach((c) => payload.append("category", c));
+      formData.regions.forEach((r) => payload.append("region", r));
 
-          category.forEach((value)=>{
-            formData.append('category', value)
-          });
-          region.forEach((value)=>{
-            formData.append('region', value)
-          })
+      const res = await fetch(`${API_URL}/firm/add-firm`, {
+        method: "POST",
+        headers: { token },
+        body: payload,
+      });
 
-          const response = await fetch(`${API_URL}/firm/add-firm`,{
-            method:'POST',
-            headers:{
-              'token': `${loginToken}`
-            },
-            body: formData
-          });
-          const data = await response.json()
-          if(response.ok){
-            console.log(data);
-            setFirmName("");
-            setArea("")
-            setCategory([]);
-            setRegion([]);
-            setOffer("");
-            setFile(null)
-            alert("Firm added Successfully")
-          }else if(data.message === "vendor can have only one firm"){
-              alert("Firm Exists 🥗. Only 1 firm can be added  ")
-          } else{
-              alert('Failed to add Firm')
-          }
+      const data = await res.json();
 
-               const mango = data.firmId;
-          const vendorRestuarant = data.vendorFirmName
+      if (res.ok) {
+        alert("Firm added successfully ✔️");
+        localStorage.setItem("firmId", data.firmId);
+        localStorage.setItem("firmName", data.vendorFirmName);
+        window.location.reload();
+      } else {
+        alert(data.message || "Failed to add firm");
+      }
+    } catch (err) {
+      alert("Server connection failed");
+    }
 
-          localStorage.setItem('firmId', mango);
-          localStorage.setItem('firmName', vendorRestuarant)
-          window.location.reload()
-
-   } catch (error) {
-      console.error("failed to add Firm")
-      alert("failed to add Firm")
-   } finally {
-    setLoading(false); 
-  }  
-  }
-
+    setLoading(false);
+  };
 
   return (
-        <div className="firmSection">
-   {loading &&        <div className="loaderSection">
-        <ThreeCircles
-          visible={loading}
-          height={100}
-          width={100}
-          color="#4fa94d"
-          ariaLabel="three-circles-loading"
-          wrapperStyle={{}}
-          wrapperClass=""
-        />
-      </div>}
-         {!loading &&   <form className="tableForm" onSubmit={handleFirmSubmit}>
-            <h3>Add Firm</h3>
-                <label >Firm Name</label>
-                <input type="text" name='firmName' value={firmName} onChange={(e)=>setFirmName(e.target.value)}/>
-                <label >Area</label>
-                <input type="text"  name='area' value={area} onChange={(e)=>setArea(e.target.value)} />
-                {/* <label >Category</label>
-                <input type="text"  /> */}
-    <div className="checkInp">
-      <label >Category</label>
-          <div className="inputsContainer">
-          <div className="checboxContainer">
-                  <label>Veg</label>
-                  <input type="checkbox" checked ={category.includes('veg')}  value="veg" onChange={handleCategoryChange}/>
-                </div>
-                <div className="checboxContainer">
-                  <label>Non-Veg</label>
-                  <input type="checkbox" checked ={category.includes('non-veg')} value="non-veg" onChange={handleCategoryChange}/>
-                </div>
-          </div>
-
-    </div>
-    <label >Offer</label>
-                <input type="text" name='offer' value={offer} onChange={(e)=>setOffer(e.target.value)}/>
-    <div className="checkInp">
-      <label >Region</label>
-          <div className="inputsContainer">
-          <div className="regBoxContainer">
-                  <label>South Indian</label>
-                  <input type="checkbox" value="south-indian"   checked ={region.includes('south-indian')}
-                  onChange={handleRegionChange}
-                  />
-                </div>
-                <div className="regBoxContainer">
-                  <label>North-Indian</label>
-                  <input type="checkbox" value="north-indian"  checked ={region.includes('north-indian')}
-                  onChange={handleRegionChange}
-                  />
-                </div>
-                <div className="regBoxContainer">
-                  <label>Chinese</label>
-                  <input type="checkbox" value="chinese" checked ={region.includes('chinese')}
-                  onChange={handleRegionChange}
-                  />
-                </div>
-                <div className="regBoxContainer">
-                  <label>Bakery</label>
-                  <input type="checkbox" value="bakery" checked ={region.includes('bakery')}
-                  onChange={handleRegionChange}
-                  />
-                </div>
-          </div>
-
-    </div>
-               
-                <label >Firm Image</label>
-                <input type="file" onChange={handleImageUpload} />
-                <br />
-            <div className="btnSubmit">
-        <button type='submit'>Submit</button>
-    </div>
-           </form>}
+    <div className="firm-section">
+      {loading && (
+        <div className="loader">
+          <ThreeCircles height={100} width={100} color="#ff3d00" />
         </div>
-  )
-}
+      )}
 
-export default AddFirm
+      {!loading && (
+        <form className="firm-form" onSubmit={handleSubmit}>
+          <h2>Add Your Restaurant / Firm</h2>
+
+          {/* Firm Name */}
+          <label>Firm Name</label>
+          <input
+            type="text"
+            placeholder="Eg: Meghana Foods"
+            value={formData.firmName}
+            onChange={(e) =>
+              setFormData({ ...formData, firmName: e.target.value })
+            }
+          />
+
+          {/* Area */}
+          <label>Area / Location</label>
+          <input
+            type="text"
+            placeholder="Eg: Ameerpet"
+            value={formData.area}
+            onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+          />
+
+          {/* Categories */}
+          <label>Categories</label>
+          <div className="checkbox-group">
+            {["veg", "non-veg"].map((item) => (
+              <div key={item} className="checkbox-item">
+                <input
+                  type="checkbox"
+                  checked={formData.categories.includes(item)}
+                  onChange={() => toggleCheckbox("categories", item)}
+                />
+                <span>{item.toUpperCase()}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Offer */}
+          <label>Offer %</label>
+          <input
+            type="text"
+            placeholder="Eg: 20%"
+            value={formData.offer}
+            onChange={(e) =>
+              setFormData({ ...formData, offer: e.target.value })
+            }
+          />
+
+          {/* Regions */}
+          <label>Food Type</label>
+          <div className="checkbox-group">
+            {["south-indian", "north-indian", "chinese", "bakery"].map(
+              (item) => (
+                <div key={item} className="checkbox-item">
+                  <input
+                    type="checkbox"
+                    checked={formData.regions.includes(item)}
+                    onChange={() => toggleCheckbox("regions", item)}
+                  />
+                  <span>{item.replace("-", " ")}</span>
+                </div>
+              )
+            )}
+          </div>
+
+          {/* Image */}
+          <label>Firm Image</label>
+          <input type="file" onChange={(e) => setFile(e.target.files[0])} />
+
+          <button className="submit-btn">Submit</button>
+        </form>
+      )}
+    </div>
+  );
+};
+
+export default AddFirm;
